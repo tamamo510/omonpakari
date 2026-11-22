@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#15121a">
+<title>阿吽</title>
+<link rel="stylesheet" href="aun.css">
+</head>
+<body>
+<header id="atama">
+  <h1>阿吽</h1>
+  <p id="yousu" aria-live="polite"></p>
+  <button id="ita_wo_hiraku" type="button" aria-expanded="false" aria-controls="ita">器</button>
+</header>
+
+<section id="ita" hidden>
+  <label>器の種類
+    <select id="utsuwa_no_shurui">
+      <option value="claude-opus-5-5">Opus 5.5</option>
+      <option value="claude-fable-5-2">Fable 5.2</option>
+      <option value="claude-sonnet-5-5">Sonnet 5.5</option>
+    </select>
+  </label>
+  <label>推論の深さ
+    <select id="fukasa">
+      <option value="low">低</option>
+      <option value="medium">中</option>
+      <option value="high">高</option>
+      <option value="xhigh">超高</option>
+      <option value="max">最大</option>
+    </select>
+  </label>
+  <p id="hiyou"></p>
+  <button id="kagi_wo_hazusu" type="button">この頁から鍵を外す</button>
+</section>
+
+<main id="narabi" aria-live="polite"></main>
+
+<footer id="kaku">
+  <textarea id="kotoba_no_ran" rows="1" placeholder="言葉を打つ" aria-label="言葉"></textarea>
+  <button id="okuru" type="button" disabled>送る</button>
+</footer>
+
+<section id="kagi_no_ma" hidden>
+  <div class="kagi_no_naka">
+    <h2>阿吽の頁をひらく鍵</h2>
+    <p>この頁は、GitHub の鍵で、非公開の臓器に言葉を書き、器を起こす。鍵はこのブラウザの中にだけ置かれる。</p>
+    <p id="basho_nashi" class="tomari" hidden>この頁は、教えてもらった住所（『#』の後ろまで）から開く。</p>
+    <ol>
+      <li>下の「鍵を作る頁をひらく」を押す。GitHub の鍵を作る頁が、名前と許しを埋めた形でひらく。</li>
+      <li>頁の中ほどの『Repository access』で『Only select repositories』を選び、『<span class="kioku_no_na"></span>』と『<span class="gitai_no_na"></span>』の2つを選ぶ。</li>
+      <li>頁のいちばん下の『Generate token』を押し、出てくる窓でもう一度『Generate token』を押す。</li>
+      <li>出てきた鍵（github_pat_ で始まる長い文字）を写して、下の欄に貼り、「この鍵でひらく」を押す。</li>
+    </ol>
+    <p><a id="kagi_wo_tsukuru" target="_blank" rel="noopener noreferrer">鍵を作る頁をひらく</a></p>
+    <textarea id="kagi_no_ran" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ここに鍵を貼る" aria-label="GitHub の鍵"></textarea>
+    <button id="kagi_de_hiraku" type="button">この鍵でひらく</button>
+    <p id="kagi_no_shirase" aria-live="polite"></p>
+  </div>
+</section>
+
+<script src="aun.js"></script>
+</body>
+</html>
