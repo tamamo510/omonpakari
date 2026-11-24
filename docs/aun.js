@@ -365,8 +365,213 @@ async function hiyou_wo_yomu() {
   $('#hiyou').textContent = `器の費え：今日 ${k.toFixed(2)} ドル、今月 ${m.toFixed(2)} ドル（Console の枠から）`;
 }
 
+// 仮置きの欄。器の言葉は、自動では対話記録に入らず、まず記憶の臓器の kotoba/kari/日付.jsonl に入る。
+// 印の付いた行は対話記録（kotoba/日付.jsonl）に足して仮置きから消す。印を外した行は、
+// 捨てた印（kotoba/kari_sutete.jsonl）に日時と会話の印だけを残して仮置きから消す。捨てた行の言葉は、どこにも残さない。
+// 話し手の名は、この頁の中に持たない。記憶の臓器の kotoba/hozon_no_kimari.json の「話し手の名」から受け取る。
+const KARI_NO_MICHI = 'kotoba/kari';
+const SUTETE_NO_MICHI = 'kotoba/kari_sutete.jsonl';
+const KIMARI_NO_MICHI = 'kotoba/hozon_no_kimari.json';
+const GYOU_NO_HOKA = new Set(['日時', '題', '会話']);
+let kari_gyou = [];
+let hanashite = [];
+
+function b64_utf8(s) {
+  const x = atob(s.replace(/\s/g, ''));
+  const b = new Uint8Array(x.length);
+  for (let i = 0; i < x.length; i += 1) b[i] = x.charCodeAt(i);
+  return new TextDecoder().decode(b);
+}
+
+// 記憶の臓器の神経（Python）が書く1行と、同じ形にそろえる。『"鍵": "値"』を『, 』で繋ぐ
+function gyou_no_moji(o) {
+  return '{' + Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(', ') + '}';
+}
+
+const hanashite_no_kagi = r => Object.keys(r).find(k => !GYOU_NO_HOKA.has(k)) || '';
+const kari_no_shirushi = r => `${r['会話'] || ''}|${r['日時'] || ''}`;
+const onaji_gyou = r => `${kari_no_shirushi(r)}|${r[hanashite_no_kagi(r)] || ''}`;
+const hi_no_na = r => (r['日時'] || '').slice(0, 10).replace(/-/g, '');
+
+function wakeru(bun) {
+  return bun.split('\n').filter(l => l.trim()).map(l => {
+    try { return {moji: l, o: JSON.parse(l)}; } catch (e) { return {moji: l, o: null}; }
+  });
+}
+
+async function fairu_to_sha(michi) {
+  const r = await gh(`${KIOKU}/contents/${michi}?ref=main`);
+  if (r.status === 404) return {sha: null, bun: ''};
+  if (!r.ok) throw new Error(`記憶の臓器から ${michi} を読めない（${r.status}）`);
+  const j = await r.json();
+  const bun = (j.encoding === 'base64' && j.content) ? b64_utf8(j.content) : ((await nakami(michi)) || '');
+  return {sha: j.sha, bun};
+}
+
+// ファイルを読み、kaeru で直した中身を書く。器の上げとぶつかったら、読み直してもう一度直す
+async function fairu_wo_kaeru(michi, kaeru, message) {
+  for (let kai = 0; kai < 4; kai += 1) {
+    const {sha, bun} = await fairu_to_sha(michi);
+    const shin = kaeru(bun);
+    if (shin === bun) return;
+    const body = {message, branch: 'main'};
+    if (sha) body.sha = sha;
+    let r;
+    if (!shin.trim()) {
+      if (!sha) return;
+      r = await gh(`${KIOKU}/contents/${michi}`, {method: 'DELETE', body});
+    } else {
+      body.content = utf8_b64(shin);
+      r = await gh(`${KIOKU}/contents/${michi}`, {method: 'PUT', body});
+    }
+    if (r.ok) return;
+    if (r.status !== 409 && r.status !== 422) throw new Error(`${michi} を書けない（${r.status}）`);
+    await neru(1500 * (kai + 1));
+  }
+  throw new Error(`${michi} を書けない。器の上げとぶつかり続けたので、少し置いてもう一度押す`);
+}
+
+async function kari_wo_yomu() {
+  if (!hanashite.length) {
+    try { hanashite = JSON.parse((await nakami(KIMARI_NO_MICHI)) || '{}')['話し手の名'] || []; } catch (e) { hanashite = []; }
+  }
+  const r = await gh(`${KIOKU}/contents/${KARI_NO_MICHI}?ref=main`);
+  let na = [];
+  if (r.ok) {
+    const j = await r.json();
+    na = (Array.isArray(j) ? j : []).map(f => f.name).filter(n => /^\d{8}\.jsonl$/.test(n)).sort();
+  } else if (r.status !== 404) {
+    throw new Error(`記憶の臓器の仮置きを読めない（${r.status}）`);
+  }
+  const gyou = [];
+  for (const n of na) {
+    for (const g of wakeru((await nakami(`${KARI_NO_MICHI}/${n}`)) || '')) if (g.o) gyou.push(g.o);
+  }
+  return gyou.sort((a, b) => (a['日時'] || '').localeCompare(b['日時'] || ''));
+}
+
+function kari_no_toki(nichiji) {
+  const [d, h] = (nichiji || '').split(' ');
+  const [, m, dd] = (d || '').split('-');
+  return m ? `${+m}月${+dd}日 ${(h || '').slice(0, 5)}` : '';
+}
+
+function kari_wo_naraberu() {
+  const ba = $('#kari_no_narabi');
+  ba.textContent = '';
+  $('#kari_no_kazu').textContent = kari_gyou.length ? String(kari_gyou.length) : '';
+  $('#kari_wo_nokosu').disabled = !kari_gyou.length;
+  if (!kari_gyou.length) {
+    const p = document.createElement('p');
+    p.className = 'kari_nashi';
+    p.textContent = '残すかをまだ決めていない言葉は無い';
+    ba.appendChild(p);
+    return;
+  }
+  kari_gyou.forEach((r, i) => {
+    const na = hanashite_no_kagi(r);
+    const l = document.createElement('label');
+    l.className = `kari_gyou ${hanashite[0] === na ? 'a' : 'k'}`;
+    const c = document.createElement('input');
+    c.type = 'checkbox';
+    c.checked = true;
+    c.dataset.i = String(i);
+    l.appendChild(c);
+    const naka = document.createElement('div');
+    const t = document.createElement('time');
+    t.textContent = `${kari_no_toki(r['日時'])}　${na}`;
+    naka.appendChild(t);
+    const b = document.createElement('div');
+    b.className = 'kari_bun';
+    b.textContent = String(r[na] || '').trim();
+    naka.appendChild(b);
+    l.appendChild(naka);
+    ba.appendChild(l);
+  });
+}
+
+async function kari_wo_hiraku() {
+  const ba = $('#kari');
+  ba.hidden = !ba.hidden;
+  $('#kari_wo_hiraku').setAttribute('aria-expanded', String(!ba.hidden));
+  if (ba.hidden) return;
+  const shirase = $('#kari_no_shirase');
+  shirase.className = 'ugoki';
+  shirase.textContent = '仮置きを読んでいる';
+  try {
+    kari_gyou = await kari_wo_yomu();
+    kari_wo_naraberu();
+    shirase.className = '';
+    shirase.textContent = '';
+  } catch (e) {
+    shirase.className = 'tomari';
+    shirase.textContent = e.message;
+  }
+}
+
+async function kari_wo_nokosu() {
+  const kime = [...document.querySelectorAll('#kari_no_narabi input[type=checkbox]')]
+    .map(c => ({r: kari_gyou[+c.dataset.i], nokosu: c.checked})).filter(x => x.r);
+  if (!kime.length) return;
+  const shirase = $('#kari_no_shirase');
+  $('#kari_wo_nokosu').disabled = true;
+  shirase.className = 'ugoki';
+  try {
+    const nokosu = kime.filter(x => x.nokosu).map(x => x.r);
+    const suteru = kime.filter(x => !x.nokosu).map(x => x.r);
+    const hi_goto = new Map();
+    for (const r of nokosu) {
+      if (!hi_goto.has(hi_no_na(r))) hi_goto.set(hi_no_na(r), []);
+      hi_goto.get(hi_no_na(r)).push(r);
+    }
+    for (const [hi, rows] of hi_goto) {
+      shirase.textContent = `${+hi.slice(4, 6)}月${+hi.slice(6)}日の対話記録に、${rows.length}つの言葉を残している`;
+      await fairu_wo_kaeru(`kotoba/${hi}.jsonl`, bun => {
+        const aru = wakeru(bun);
+        const sumi = new Set(aru.filter(g => g.o).map(g => onaji_gyou(g.o)));
+        const tasu = rows.filter(r => !sumi.has(onaji_gyou(r))).map(r => ({moji: gyou_no_moji(r), o: r}));
+        if (!tasu.length) return bun;
+        // 日時の順に並べる。同じ日時の中では、もとの並びを保つ。もとの行の文字は一文字も変えない
+        const jun = aru.concat(tasu).map((g, i) => [g, i]).sort((x, y) =>
+          ((x[0].o && x[0].o['日時']) || '').localeCompare((y[0].o && y[0].o['日時']) || '') || x[1] - y[1]);
+        return jun.map(([g]) => g.moji).join('\n') + '\n';
+      }, `阿吽の画面の仮置きの欄で残した言葉を、対話記録に足す（${hi}）`);
+    }
+    if (suteru.length) {
+      shirase.textContent = `残さない${suteru.length}つの行に、捨てた印を付けている`;
+      const {hi, toki} = osaka();
+      const ima = `${hi.slice(0, 4)}-${hi.slice(4, 6)}-${hi.slice(6)} ${toki.slice(0, 2)}:${toki.slice(2, 4)}:${toki.slice(4)}`;
+      await fairu_wo_kaeru(SUTETE_NO_MICHI, bun => {
+        const aru = new Set(wakeru(bun).filter(g => g.o).map(g => kari_no_shirushi(g.o)));
+        const tasu = suteru.filter(r => !aru.has(kari_no_shirushi(r))).map(r =>
+          gyou_no_moji({'日時': r['日時'], '会話': r['会話'], '話し手': hanashite_no_kagi(r), '捨てた時': ima}));
+        if (!tasu.length) return bun;
+        return (bun.trim() ? bun.replace(/\n*$/, '\n') : '') + tasu.join('\n') + '\n';
+      }, '阿吽の画面の仮置きの欄で残さなかった行に、捨てた印を付ける（言葉は持たない）');
+    }
+    const kimeta = new Set(kime.map(x => kari_no_shirushi(x.r)));
+    for (const hi of new Set(kime.map(x => hi_no_na(x.r)))) {
+      shirase.textContent = '仮置きから、決めた行を消している';
+      await fairu_wo_kaeru(`${KARI_NO_MICHI}/${hi}.jsonl`, bun => {
+        const nokori = wakeru(bun).filter(g => !(g.o && kimeta.has(kari_no_shirushi(g.o))));
+        return nokori.length ? nokori.map(g => g.moji).join('\n') + '\n' : '';
+      }, `阿吽の画面の仮置きの欄で決めた行を、仮置きから消す（${hi}）`);
+    }
+    kari_gyou = await kari_wo_yomu();
+    kari_wo_naraberu();
+    shirase.className = '';
+    shirase.textContent = `${nokosu.length}つを残して、${suteru.length}つを捨てた`;
+  } catch (e) {
+    shirase.className = 'tomari';
+    shirase.textContent = e.message;
+    $('#kari_wo_nokosu').disabled = false;
+  }
+}
+
 function hajime() {
   $('#kagi_wo_tsukuru').href = KAGI_WO_TSUKURU;
+  $('#kari_wo_hiraku').addEventListener('click', kari_wo_hiraku);
+  $('#kari_wo_nokosu').addEventListener('click', kari_wo_nokosu);
   document.querySelectorAll('.kioku_no_na').forEach(e => { e.textContent = basho.kioku || '（住所から受け取る）'; });
   document.querySelectorAll('.gitai_no_na').forEach(e => { e.textContent = basho.gitai || '（住所から受け取る）'; });
   if (!basho_ga_aru) {
@@ -395,6 +600,8 @@ function hajime() {
     return;
   }
   hajime_ni_yomu().catch(e => yousu(e.message, 'tomari'));
+  // 頭の「仮置き」の釦に、残すかをまだ決めていない行の数を出しておく
+  kari_wo_yomu().then(g => { kari_gyou = g; kari_wo_naraberu(); }).catch(() => { /* 開いた時に読み直す */ });
 }
 
 hajime();

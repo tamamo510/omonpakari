@@ -14,8 +14,18 @@
 <header id="atama">
   <h1>阿吽</h1>
   <p id="yousu" aria-live="polite"></p>
+  <button id="kari_wo_hiraku" type="button" aria-expanded="false" aria-controls="kari">仮置き<span id="kari_no_kazu"></span></button>
   <button id="ita_wo_hiraku" type="button" aria-expanded="false" aria-controls="ita">器</button>
 </header>
+
+<section id="kari" hidden>
+  <p class="kari_no_setsumei">まだ対話記録に残していない言葉。印の付いた行は対話記録に残り、印を外した行は捨てて、二度と仮置きに戻らない。捨てた行の言葉は、どこにも残らない。</p>
+  <div id="kari_no_narabi"></div>
+  <div class="kari_no_te">
+    <button id="kari_wo_nokosu" type="button" disabled>残す</button>
+    <p id="kari_no_shirase" aria-live="polite"></p>
+  </div>
+</section>
 
 <section id="ita" hidden>
   <label>器の種類
