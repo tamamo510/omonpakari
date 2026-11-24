@@ -14,6 +14,14 @@
   --daidai: #b25a24;
   --daidai-men: #fbede2;
   --kurenai: #a23a3a;
+  --sakura: #f4c4d0;
+  --sakura-moji: #7a2340;
+  --sakura-usui: #f9dbe4;
+  --sakura-koi: #c9536f;
+  --wakaba: #dcedc6;
+  --wakaba-moji: #3d661c;
+  --yamabuki: #f8e8bd;
+  --yamabuki-moji: #765610;
   --font-mi: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
   --font-go: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", sans-serif;
   color-scheme: light;
@@ -34,6 +42,14 @@
     --daidai: #e89c66;
     --daidai-men: #37281d;
     --kurenai: #e58e8e;
+    --sakura: #5c2b3b;
+    --sakura-moji: #f8cdd8;
+    --sakura-usui: #3a2430;
+    --sakura-koi: #e98aa2;
+    --wakaba: #2e3f22;
+    --wakaba-moji: #c6e3a4;
+    --yamabuki: #3f3418;
+    --yamabuki-moji: #efd48a;
     color-scheme: dark;
   }
 }
@@ -238,7 +254,7 @@ button, select, textarea { font: inherit; color: inherit; }
 #kagi_no_shirase.tomari { color: var(--kurenai); }
 
 /* 仮置きの欄。頭の「仮置き」から開く。行ごとに印を付け外しして、「残す」で決める */
-#kari_wo_hiraku, #modoshi_wo_hiraku {
+#koyomi_wo_hiraku, #kari_wo_hiraku, #modoshi_wo_hiraku {
   padding: 4px 12px;
   border: 1px solid var(--waku-tsuyo);
   border-radius: 999px;
@@ -247,8 +263,15 @@ button, select, textarea { font: inherit; color: inherit; }
   cursor: pointer;
   white-space: nowrap;
 }
-#kari_wo_hiraku { margin-left: auto; }
-#kari_wo_hiraku[aria-expanded="true"], #modoshi_wo_hiraku[aria-expanded="true"], #ita_wo_hiraku[aria-expanded="true"] {
+/* 頭の釦は1つの並びにまとめて右へ寄せる。幅の狭い画面では、並びごと題の下の段へ移り、釦が段の途中で割れない */
+#atama_no_botan {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin-left: auto;
+}
+#atama_no_botan button { padding: 4px 10px; }
+#koyomi_wo_hiraku[aria-expanded="true"], #kari_wo_hiraku[aria-expanded="true"], #modoshi_wo_hiraku[aria-expanded="true"], #ita_wo_hiraku[aria-expanded="true"] {
   background: var(--murasaki-men);
   border-color: var(--murasaki);
 }
@@ -424,3 +447,116 @@ button, select, textarea { font: inherit; color: inherit; }
 #modoshi_no_shirase { min-height: 1.5em; margin: 0; font-size: 13px; line-height: 1.5; color: var(--moji-fuku); }
 #modoshi_no_shirase.ugoki { color: var(--murasaki); }
 #modoshi_no_shirase.tomari { color: var(--kurenai); }
+
+/* 暦の欄。頭の「カレンダー」から開く。月の升目に、生理の巡りの色と、台帳の予定の点を並べる */
+#koyomi {
+  display: grid;
+  gap: 10px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 12px 16px;
+  background: var(--men-2);
+  border-bottom: 1px solid var(--waku);
+  font-size: 14px;
+}
+.koyomi_mitate { margin: 0; color: var(--moji-fuku); line-height: 1.6; }
+.koyomi_mitate:empty { display: none; }
+.koyomi_okuri { display: flex; align-items: center; gap: 8px; }
+.koyomi_okuri h2 {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-mi);
+  font-weight: 500;
+  font-size: 17px;
+  letter-spacing: 0.08em;
+}
+.koyomi_okuri button {
+  min-width: 36px;
+  padding: 2px 10px;
+  border: 1px solid var(--waku-tsuyo);
+  border-radius: 999px;
+  background: var(--men);
+  font-size: 15px;
+  cursor: pointer;
+}
+#koyomi_kongetsu { font-size: 13px; }
+.koyomi_masu {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.koyomi_youbi {
+  padding: 2px 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--moji-yowa);
+}
+.koyomi_youbi.nichi { color: var(--kurenai); }
+.koyomi_youbi.do { color: var(--murasaki); }
+.koyomi_hi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 46px;
+  padding: 4px 0 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--men);
+  font-size: 14px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.koyomi_hi.hoka { opacity: 0.4; }
+.koyomi_kazu { font-variant-numeric: tabular-nums; }
+.koyomi_ten { font-size: 9px; line-height: 1.2; color: var(--daidai); }
+.k_seiri { background: var(--sakura); color: var(--sakura-moji); }
+.k_seiri.k_meyasu { background: repeating-linear-gradient(135deg, var(--sakura) 0 6px, var(--sakura-usui) 6px 10px); }
+.k_yosoku { background: var(--sakura-usui); color: var(--sakura-moji); }
+.k_hairan { background: var(--wakaba); color: var(--wakaba-moji); }
+.k_mae { background: var(--yamabuki); color: var(--yamabuki-moji); }
+.koyomi_hi.k_haba { outline: 2px dashed var(--sakura-koi); outline-offset: -3px; }
+.koyomi_hi.kyou { box-shadow: inset 0 0 0 2px var(--murasaki); font-weight: 700; }
+.koyomi_hi.erabi { border: 2px solid var(--moji-fuku); }
+.koyomi_iro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--moji-fuku);
+}
+.koyomi_iro li { display: flex; align-items: center; gap: 4px; }
+.koyomi_shirushi {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.koyomi_shirushi.k_haba { background: transparent; border: 2px dashed var(--sakura-koi); }
+.koyomi_ten_mihon { font-size: 9px; color: var(--daidai); }
+#koyomi_no_hi {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--waku);
+  border-radius: 10px;
+  background: var(--men);
+}
+#koyomi_no_hi h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.koyomi_meguri_na {
+  justify-self: start;
+  margin: 0;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.koyomi_yotei { margin: 0; padding-left: 1.2em; line-height: 1.6; overflow-wrap: anywhere; }
+#koyomi_no_shirase { margin: 0; font-size: 13px; line-height: 1.5; color: var(--moji-fuku); }
+#koyomi_no_shirase:empty { display: none; }
+#koyomi_no_shirase.ugoki { color: var(--murasaki); }
+#koyomi_no_shirase.tomari { color: var(--kurenai); }

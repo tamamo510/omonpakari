@@ -14,10 +14,34 @@
 <header id="atama">
   <h1>阿吽</h1>
   <p id="yousu" aria-live="polite"></p>
-  <button id="kari_wo_hiraku" type="button" aria-expanded="false" aria-controls="kari">仮置き<span id="kari_no_kazu"></span></button>
-  <button id="modoshi_wo_hiraku" type="button" aria-expanded="false" aria-controls="modoshi">差し戻し</button>
-  <button id="ita_wo_hiraku" type="button" aria-expanded="false" aria-controls="ita">器</button>
+  <nav id="atama_no_botan" aria-label="欄を開く釦">
+    <button id="koyomi_wo_hiraku" type="button" aria-expanded="false" aria-controls="koyomi">カレンダー</button>
+    <button id="kari_wo_hiraku" type="button" aria-expanded="false" aria-controls="kari">仮置き<span id="kari_no_kazu"></span></button>
+    <button id="modoshi_wo_hiraku" type="button" aria-expanded="false" aria-controls="modoshi">差し戻し</button>
+    <button id="ita_wo_hiraku" type="button" aria-expanded="false" aria-controls="ita">器</button>
+  </nav>
 </header>
+
+<section id="koyomi" hidden>
+  <p id="koyomi_mitate" class="koyomi_mitate"></p>
+  <div class="koyomi_okuri">
+    <button id="koyomi_mae" type="button" aria-label="前の月">‹</button>
+    <h2 id="koyomi_no_tsuki"></h2>
+    <button id="koyomi_tsugi" type="button" aria-label="次の月">›</button>
+    <button id="koyomi_kongetsu" type="button">今月</button>
+  </div>
+  <div id="koyomi_no_masu" class="koyomi_masu"></div>
+  <ul class="koyomi_iro" aria-label="色の見方">
+    <li><span class="koyomi_shirushi k_seiri"></span>生理</li>
+    <li><span class="koyomi_shirushi k_yosoku"></span>生理の予定</li>
+    <li><span class="koyomi_shirushi k_mae"></span>生理前</li>
+    <li><span class="koyomi_shirushi k_hairan"></span>排卵の目安</li>
+    <li><span class="koyomi_shirushi k_haba"></span>予定日の幅</li>
+    <li><span class="koyomi_ten_mihon">●</span>予定</li>
+  </ul>
+  <div id="koyomi_no_hi"></div>
+  <p id="koyomi_no_shirase" aria-live="polite"></p>
+</section>
 
 <section id="kari" hidden>
   <p class="kari_no_setsumei">まだ対話記録に残していない言葉。印の付いた行は対話記録に残り、印を外した行は捨てて、二度と仮置きに戻らない。捨てた行の言葉は、対話記録にも仮置きにも残らない。</p>
@@ -87,5 +111,6 @@
 </section>
 
 <script src="aun.js"></script>
+<script src="koyomi.js"></script>
 </body>
 </html>

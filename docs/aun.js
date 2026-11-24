@@ -493,7 +493,7 @@ function kari_wo_naraberu() {
   });
 }
 
-// 仮置きの欄と差し戻しの欄は、どちらか1つだけを開く。2つが重なって、言葉の並びが隠れないように
+// 暦の欄と仮置きの欄と差し戻しの欄は、どれか1つだけを開く。重なって、言葉の並びが隠れないように
 function ran_wo_tojiru(id) {
   $(`#${id}`).hidden = true;
   $(`#${id}_wo_hiraku`).setAttribute('aria-expanded', 'false');
@@ -505,6 +505,7 @@ async function kari_wo_hiraku() {
   $('#kari_wo_hiraku').setAttribute('aria-expanded', String(!ba.hidden));
   if (ba.hidden) return;
   ran_wo_tojiru('modoshi');
+  ran_wo_tojiru('koyomi');
   const shirase = $('#kari_no_shirase');
   shirase.className = 'ugoki';
   shirase.textContent = '仮置きを読んでいる';
@@ -800,6 +801,7 @@ function modoshi_wo_hiraku() {
   $('#modoshi_wo_hiraku').setAttribute('aria-expanded', String(!ba.hidden));
   if (ba.hidden) return;
   ran_wo_tojiru('kari');
+  ran_wo_tojiru('koyomi');
   const hi = $('#modoshi_no_hi');
   const kyou = ima_no_nichiji().slice(0, 10);
   hi.max = kyou;
