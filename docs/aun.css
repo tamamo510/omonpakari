@@ -334,7 +334,20 @@ button, select, textarea { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--waku);
   font-size: 14px;
 }
-.modoshi_erabi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* 日付の欄と探す欄は、欄の頭に留めて、行を下へ送っても流れない形にする */
+.modoshi_erabi {
+  position: sticky;
+  top: -12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 -16px;
+  padding: 8px 16px;
+  background: var(--men-2);
+  border-bottom: 1px solid var(--waku);
+}
 .modoshi_erabi label { display: flex; align-items: center; gap: 8px; }
 #modoshi_no_hi, #modoshi_wo_sagasu {
   padding: 4px 8px;
