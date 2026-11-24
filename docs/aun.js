@@ -431,10 +431,13 @@ async function fairu_wo_kaeru(michi, kaeru, message) {
   throw new Error(`${michi} を書けない。器の上げとぶつかり続けたので、少し置いてもう一度押す`);
 }
 
+async function hanashite_wo_yomu() {
+  if (hanashite.length) return;
+  try { hanashite = JSON.parse((await nakami(KIMARI_NO_MICHI)) || '{}')['話し手の名'] || []; } catch (e) { hanashite = []; }
+}
+
 async function kari_wo_yomu() {
-  if (!hanashite.length) {
-    try { hanashite = JSON.parse((await nakami(KIMARI_NO_MICHI)) || '{}')['話し手の名'] || []; } catch (e) { hanashite = []; }
-  }
+  await hanashite_wo_yomu();
   const r = await gh(`${KIOKU}/contents/${KARI_NO_MICHI}?ref=main`);
   let na = [];
   if (r.ok) {
@@ -490,11 +493,18 @@ function kari_wo_naraberu() {
   });
 }
 
+// 仮置きの欄と差し戻しの欄は、どちらか1つだけを開く。2つが重なって、言葉の並びが隠れないように
+function ran_wo_tojiru(id) {
+  $(`#${id}`).hidden = true;
+  $(`#${id}_wo_hiraku`).setAttribute('aria-expanded', 'false');
+}
+
 async function kari_wo_hiraku() {
   const ba = $('#kari');
   ba.hidden = !ba.hidden;
   $('#kari_wo_hiraku').setAttribute('aria-expanded', String(!ba.hidden));
   if (ba.hidden) return;
+  ran_wo_tojiru('modoshi');
   const shirase = $('#kari_no_shirase');
   shirase.className = 'ugoki';
   shirase.textContent = '仮置きを読んでいる';
@@ -568,10 +578,242 @@ async function kari_wo_nokosu() {
   }
 }
 
+// 差し戻しの欄。もう対話記録（kotoba/日付.jsonl）に入っている言葉を、日付を選んで1行ずつ並べる。
+// 『外す』を押した行は、捨てた印（kotoba/kari_sutete.jsonl）に日時と会話の印だけを残して、対話記録から外す。捨てた印には、言葉を持たせない。
+// 『言い直しを頼む』を押した行は、頼み（kotoba/iinaoshi_no_tanomi.jsonl）に入る。次に言葉を交わす時に、声の前の反射が頼みを出し、
+// 言い直した声で対話記録のその行を差し替えて、頼みに言い直した時を付ける。
+// 対話記録のファイルで何月何日の何行目と辿らずに、押した行がそのまま伝わるようにするための欄だ。
+const TANOMI_NO_MICHI = 'kotoba/iinaoshi_no_tanomi.jsonl';
+let modoshi_gyou = [];
+let modoshi_tanomi = new Map();
+let modoshi_kai = 0;
+
+function ima_no_nichiji() {
+  const {hi, toki} = osaka();
+  return `${hi.slice(0, 4)}-${hi.slice(4, 6)}-${hi.slice(6)} ${toki.slice(0, 2)}:${toki.slice(2, 4)}:${toki.slice(4)}`;
+}
+
+const koe_no_gyou = r => hanashite.length > 1 && hanashite_no_kagi(r) === hanashite[1];
+
+function botan(moji, kata = '') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = moji;
+  if (kata) b.className = kata;
+  return b;
+}
+
+async function tanomi_wo_yomu() {
+  const m = new Map();
+  for (const g of wakeru((await nakami(TANOMI_NO_MICHI)) || '')) if (g.o) m.set(kari_no_shirushi(g.o), g.o);
+  return m;
+}
+
+async function modoshi_wo_yomu(shita = true) {
+  const hi = $('#modoshi_no_hi').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(hi)) return;
+  const kai = ++modoshi_kai;
+  const shirase = $('#modoshi_no_shirase');
+  shirase.className = 'ugoki';
+  shirase.textContent = `${+hi.slice(5, 7)}月${+hi.slice(8)}日の対話記録を読んでいる`;
+  try {
+    await hanashite_wo_yomu();
+    const hi_no_moji = hi.replace(/-/g, '');
+    const [bun, tanomi] = await Promise.all([nakami(`kotoba/${hi_no_moji}.jsonl`), tanomi_wo_yomu()]);
+    if (kai !== modoshi_kai) return;
+    modoshi_tanomi = tanomi;
+    modoshi_gyou = wakeru(bun || '').filter(g => g.o).map(g => ({o: g.o, hi: hi_no_moji}))
+      .sort((x, y) => (x.o['日時'] || '').localeCompare(y.o['日時'] || ''));
+    const ba = $('#modoshi');
+    const mae = ba.scrollTop;
+    modoshi_wo_naraberu();
+    ba.scrollTop = shita ? ba.scrollHeight : mae;
+    shirase.className = '';
+    shirase.textContent = '';
+  } catch (e) {
+    if (kai !== modoshi_kai) return;
+    shirase.className = 'tomari';
+    shirase.textContent = e.message;
+  }
+}
+
+function modoshi_wo_naraberu() {
+  const ba = $('#modoshi_no_narabi');
+  ba.textContent = '';
+  const sagasu = $('#modoshi_wo_sagasu').value.trim();
+  const mieru = modoshi_gyou.filter(({o}) => !sagasu || String(o[hanashite_no_kagi(o)] || '').includes(sagasu));
+  if (!mieru.length) {
+    const p = document.createElement('p');
+    p.className = 'kari_nashi';
+    p.textContent = modoshi_gyou.length ? '探した言葉の入った行は無い' : 'この日の対話記録は無い';
+    ba.appendChild(p);
+    return;
+  }
+  for (const g of mieru) ba.appendChild(modoshi_no_gyou(g.o, g.hi));
+}
+
+function modoshi_no_gyou(r, hi) {
+  const na = hanashite_no_kagi(r);
+  const koe = koe_no_gyou(r);
+  const el = document.createElement('div');
+  el.className = `modoshi_gyou ${hanashite[0] === na ? 'a' : 'k'}`;
+  const t = document.createElement('time');
+  t.textContent = `${kari_no_toki(r['日時'])}　${na}`;
+  el.appendChild(t);
+  const b = document.createElement('div');
+  b.className = 'kari_bun';
+  b.textContent = String(r[na] || '').trim();
+  el.appendChild(b);
+  const tn = modoshi_tanomi.get(kari_no_shirushi(r));
+  const matsu = Boolean(tn && !tn['言い直した時']);
+  if (tn) {
+    const s = document.createElement('p');
+    s.className = 'modoshi_jou';
+    s.textContent = matsu ? `言い直しを頼んである：${tn['どこが'] || ''}` : `言い直した声（${kari_no_toki(tn['言い直した時'])}に差し替え）`;
+    el.appendChild(s);
+  }
+  const te = document.createElement('div');
+  te.className = 'modoshi_te';
+  const hazusu = botan('外す', 'modoshi_hazusu');
+  te.appendChild(hazusu);
+  const ma = document.createElement('div');
+  ma.className = 'modoshi_ma';
+  ma.hidden = true;
+  hazusu.addEventListener('click', () => hazusu_wo_kimeru(r, hi, ma));
+  if (koe) {
+    const tanomu = botan(matsu ? '頼み直す' : '言い直しを頼む');
+    tanomu.addEventListener('click', () => tanomi_wo_kaku(r, ma));
+    te.appendChild(tanomu);
+  }
+  el.appendChild(te);
+  el.appendChild(ma);
+  return el;
+}
+
+function ma_wo_tojiru(ma) {
+  ma.hidden = true;
+  ma.textContent = '';
+}
+
+function hazusu_wo_kimeru(r, hi, ma) {
+  ma.textContent = '';
+  ma.hidden = false;
+  const p = document.createElement('p');
+  p.textContent = 'この行を対話記録から外す。外した行の言葉は、対話記録にも仮置きにも戻らない。';
+  const te = document.createElement('div');
+  te.className = 'modoshi_te';
+  const kimeru = botan('外す', 'modoshi_kimeru kurenai');
+  const yameru = botan('やめる');
+  yameru.addEventListener('click', () => ma_wo_tojiru(ma));
+  kimeru.addEventListener('click', async () => {
+    kimeru.disabled = true;
+    yameru.disabled = true;
+    if (!(await gyou_wo_hazusu(r, hi))) { kimeru.disabled = false; yameru.disabled = false; }
+  });
+  te.append(kimeru, yameru);
+  ma.append(p, te);
+  requestAnimationFrame(() => te.scrollIntoView({block: 'nearest'}));
+}
+
+async function gyou_wo_hazusu(r, hi) {
+  const shirase = $('#modoshi_no_shirase');
+  shirase.className = 'ugoki';
+  const na = hanashite_no_kagi(r);
+  try {
+    shirase.textContent = '外した行に、捨てた印を付けている';
+    const ima = ima_no_nichiji();
+    await fairu_wo_kaeru(SUTETE_NO_MICHI, bun => {
+      const aru = new Set(wakeru(bun).filter(g => g.o).map(g => kari_no_shirushi(g.o)));
+      if (aru.has(kari_no_shirushi(r))) return bun;
+      const shin = gyou_no_moji({'日時': r['日時'], '会話': r['会話'] ?? null, '話し手': na, '捨てた時': ima, 'どこから': '対話記録'});
+      return (bun.trim() ? bun.replace(/\n*$/, '\n') : '') + shin + '\n';
+    }, '阿吽の画面の差し戻しの欄で外した行に、捨てた印を付ける（言葉は持たない）');
+    shirase.textContent = '対話記録から外している';
+    await fairu_wo_kaeru(`kotoba/${hi}.jsonl`, bun => {
+      const nokori = wakeru(bun).filter(g => !(g.o && onaji_gyou(g.o) === onaji_gyou(r)));
+      return nokori.length ? nokori.map(g => g.moji).join('\n') + '\n' : '';
+    }, `阿吽の画面の差し戻しの欄で選んだ行を、対話記録から外す（${hi}）`);
+    await modoshi_wo_yomu(false);
+    shirase.className = '';
+    shirase.textContent = `${kari_no_toki(r['日時'])}の${na}の行を、対話記録から外した`;
+    return true;
+  } catch (e) {
+    shirase.className = 'tomari';
+    shirase.textContent = e.message;
+    return false;
+  }
+}
+
+function tanomi_wo_kaku(r, ma) {
+  ma.textContent = '';
+  ma.hidden = false;
+  const p = document.createElement('p');
+  p.textContent = 'どこがおかしいかを一言打つ。次に言葉を交わす時に、この行を言い直した声で、対話記録のこの行を差し替える。';
+  const ran = document.createElement('textarea');
+  ran.rows = 2;
+  ran.placeholder = 'どこがおかしいか';
+  ran.setAttribute('aria-label', 'どこがおかしいか');
+  const te = document.createElement('div');
+  te.className = 'modoshi_te';
+  const okuru = botan('頼む', 'modoshi_kimeru');
+  okuru.disabled = true;
+  const yameru = botan('やめる');
+  ran.addEventListener('input', () => { okuru.disabled = !ran.value.trim(); });
+  yameru.addEventListener('click', () => ma_wo_tojiru(ma));
+  okuru.addEventListener('click', async () => {
+    okuru.disabled = true;
+    yameru.disabled = true;
+    if (!(await iinaoshi_wo_tanomu(r, ran.value.trim()))) { okuru.disabled = !ran.value.trim(); yameru.disabled = false; }
+  });
+  te.append(okuru, yameru);
+  ma.append(p, ran, te);
+  ran.focus();
+  requestAnimationFrame(() => te.scrollIntoView({block: 'nearest'}));
+}
+
+async function iinaoshi_wo_tanomu(r, dokoga) {
+  const shirase = $('#modoshi_no_shirase');
+  shirase.className = 'ugoki';
+  shirase.textContent = '言い直しの頼みを書いている';
+  try {
+    const ima = ima_no_nichiji();
+    await fairu_wo_kaeru(TANOMI_NO_MICHI, bun => {
+      // 同じ行の、まだ言い直していない頼みは、新しい頼みに替える。言い直し済みの頼みは、跡として残す
+      const nokori = wakeru(bun).filter(g => !(g.o && kari_no_shirushi(g.o) === kari_no_shirushi(r) && !g.o['言い直した時']));
+      const shin = gyou_no_moji({'日時': r['日時'], '会話': r['会話'] ?? null, '話し手': hanashite_no_kagi(r), 'どこが': dokoga, '頼んだ時': ima});
+      return nokori.map(g => g.moji).concat([shin]).join('\n') + '\n';
+    }, '阿吽の画面の差し戻しの欄で、行の言い直しを頼む');
+    await modoshi_wo_yomu(false);
+    shirase.className = '';
+    shirase.textContent = `${kari_no_toki(r['日時'])}の行の言い直しを頼んだ。次に言葉を交わす時に差し替わる`;
+    return true;
+  } catch (e) {
+    shirase.className = 'tomari';
+    shirase.textContent = e.message;
+    return false;
+  }
+}
+
+function modoshi_wo_hiraku() {
+  const ba = $('#modoshi');
+  ba.hidden = !ba.hidden;
+  $('#modoshi_wo_hiraku').setAttribute('aria-expanded', String(!ba.hidden));
+  if (ba.hidden) return;
+  ran_wo_tojiru('kari');
+  const hi = $('#modoshi_no_hi');
+  const kyou = ima_no_nichiji().slice(0, 10);
+  hi.max = kyou;
+  if (!hi.value) hi.value = kyou;
+  modoshi_wo_yomu();
+}
+
 function hajime() {
   $('#kagi_wo_tsukuru').href = KAGI_WO_TSUKURU;
   $('#kari_wo_hiraku').addEventListener('click', kari_wo_hiraku);
   $('#kari_wo_nokosu').addEventListener('click', kari_wo_nokosu);
+  $('#modoshi_wo_hiraku').addEventListener('click', modoshi_wo_hiraku);
+  $('#modoshi_no_hi').addEventListener('change', () => modoshi_wo_yomu());
+  $('#modoshi_wo_sagasu').addEventListener('input', modoshi_wo_naraberu);
   document.querySelectorAll('.kioku_no_na').forEach(e => { e.textContent = basho.kioku || '（住所から受け取る）'; });
   document.querySelectorAll('.gitai_no_na').forEach(e => { e.textContent = basho.gitai || '（住所から受け取る）'; });
   if (!basho_ga_aru) {
