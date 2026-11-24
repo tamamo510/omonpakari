@@ -367,7 +367,7 @@ async function hiyou_wo_yomu() {
 
 // 仮置きの欄。器の言葉は、自動では対話記録に入らず、まず記憶の臓器の kotoba/kari/日付.jsonl に入る。
 // 印の付いた行は対話記録（kotoba/日付.jsonl）に足して仮置きから消す。印を外した行は、
-// 捨てた印（kotoba/kari_sutete.jsonl）に日時と会話の印だけを残して仮置きから消す。捨てた行の言葉は、どこにも残さない。
+// 捨てた印（kotoba/kari_sutete.jsonl）に日時と会話の印だけを残して仮置きから消す。捨てた印には、言葉を持たせない。
 // 話し手の名は、この頁の中に持たない。記憶の臓器の kotoba/hozon_no_kimari.json の「話し手の名」から受け取る。
 const KARI_NO_MICHI = 'kotoba/kari';
 const SUTETE_NO_MICHI = 'kotoba/kari_sutete.jsonl';
